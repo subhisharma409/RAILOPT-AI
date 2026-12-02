@@ -11,8 +11,8 @@ export default function FutureNotice({
       <div className="p-1 rounded bg-amber-900/40 text-amber-400 shrink-0">
         <Lock className="w-4 h-4" />
       </div>
-      <div className="space-y-0.5">
-        <div className="flex items-center gap-2">
+      <div className="space-y-0.5 min-w-0">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <span className="font-semibold text-amber-300 uppercase tracking-wider">
             [PLANNED CAPABILITY: {phase}]
           </span>

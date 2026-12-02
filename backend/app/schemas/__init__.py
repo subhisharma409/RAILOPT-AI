@@ -74,3 +74,46 @@ __all__ = [
     "LoginRequest",
     "UserResponse",
 ]
+
+from backend.app.schemas.ingestion import (
+    DataSourceCreate,
+    DataSourceUpdate,
+    DataSourceResponse,
+    ValidationIssueResponse,
+    DataQualityMetricsResponse,
+    DatasetSummaryResponse,
+    DatasetDetailResponse,
+    DatasetPreviewRow,
+    DatasetPreviewResponse,
+    DatasetValidationReportResponse,
+    DatasetRejectRequest,
+    DatasetApproveRequest,
+    DatasetImportRequest,
+    DatasetImportResultResponse,
+    DatasetHistoryEntryResponse,
+)
+
+from backend.app.schemas.optimization import (
+    OptimizationTaskInput,
+    OptimizationRunRequest,
+    OptimizationConfigResponse,
+    OptimizationConfigUpdateRequest,
+    OptimizationCandidateResponse,
+    OptimizationRunSummaryResponse,
+    OptimizationRunDetailResponse,
+    OptimizationReviewRequest,
+)
+from backend.app.schemas.ml import (
+    TrainModelRequest,
+    TrainAllRequest,
+    MLModelResponse,
+    TrainDelayPredictionRequest,
+    ScenarioDelayPredictionRequest,
+    TrafficDensityForecastRequest,
+    MaintenanceImpactPredictionRequest,
+    AnomalyDetectRequest,
+    MLPredictionRecordResponse,
+    RecordActualOutcomeRequest,
+    MLMonitoringResponse,
+    OptimizationCompareRequest,
+)

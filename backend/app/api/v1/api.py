@@ -10,6 +10,10 @@ from backend.app.api.v1.endpoints import (
     track_sections,
     maintenance,
     scheduling,
+    data_sources,
+    datasets,
+    optimization,
+    ml,
 )
 
 api_router = APIRouter()
@@ -21,3 +25,7 @@ api_router.include_router(trains.router, prefix="/trains", tags=["Trains"])
 api_router.include_router(track_sections.router, prefix="/track-sections", tags=["Track Sections"])
 api_router.include_router(maintenance.router, prefix="/maintenance-blocks", tags=["Maintenance Blocks"])
 api_router.include_router(scheduling.router, prefix="/scheduling", tags=["Scheduling Evaluation"])
+api_router.include_router(data_sources.router, prefix="/data-sources", tags=["Data Sources"])
+api_router.include_router(datasets.router, prefix="/datasets", tags=["Dataset Ingestion"])
+api_router.include_router(optimization.router, prefix="/optimization", tags=["Optimization Engine"])
+api_router.include_router(ml.router, prefix="/ml", tags=["Predictive Intelligence"])

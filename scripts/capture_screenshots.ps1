@@ -12,11 +12,16 @@ $routes = @(
     @{ name = "operations-desktop.png"; url = "$base/operations"; size = "1280,800" },
     @{ name = "passengers-desktop.png"; url = "$base/passengers"; size = "1280,800" },
     @{ name = "optimization-desktop.png"; url = "$base/optimization"; size = "1280,800" },
+    @{ name = "predictive-desktop.png"; url = "$base/predictive-intelligence"; size = "1280,800" },
     @{ name = "maintenance-desktop.png"; url = "$base/maintenance"; size = "1280,800" },
     @{ name = "network-desktop.png"; url = "$base/network"; size = "1280,800" },
+    @{ name = "datasets-desktop.png"; url = "$base/datasets"; size = "1280,800" },
     @{ name = "analytics-desktop.png"; url = "$base/analytics"; size = "1280,800" },
     @{ name = "settings-desktop.png"; url = "$base/settings"; size = "1280,800" },
-    @{ name = "mobile-view.png"; url = "$base/controller"; size = "390,844" }
+    @{ name = "mobile-view.png"; url = "$base/controller"; size = "390,844" },
+    @{ name = "datasets-mobile.png"; url = "$base/datasets"; size = "390,844" },
+    @{ name = "optimization-mobile.png"; url = "$base/optimization"; size = "390,844" },
+    @{ name = "predictive-mobile.png"; url = "$base/predictive-intelligence"; size = "390,844" }
 )
 
 foreach ($r in $routes) {

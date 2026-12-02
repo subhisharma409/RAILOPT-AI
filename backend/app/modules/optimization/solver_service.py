@@ -1,6 +1,7 @@
 """Optimization Solver Service implementation."""
 
-from typing import List, Dict, Any, Tuple
+import time
+from typing import List, Dict, Any, Tuple, Optional
 from backend.app.modules.optimization.solver_interfaces import (
     BaseOptimizationSolver,
     DecisionVariable,
@@ -9,6 +10,10 @@ from backend.app.modules.optimization.solver_interfaces import (
     ObjectiveFunction,
     SolverResultSchema,
 )
+from backend.app.modules.optimization.objective_config import ObjectiveWeightsConfig, SolverExecutionLimits
+from backend.app.modules.optimization.candidate_generator import generate_candidate_slots_for_task
+from backend.app.modules.optimization.impact_evaluator import CandidateEvaluationResult, evaluate_candidate_impact
+from backend.app.modules.optimization.ortools_solver import MultiTaskSolveOutput
 from backend.app.services.time_service import (
     calculate_duration_minutes,
     is_interval_overlapping,
@@ -101,6 +106,138 @@ class DeterministicHeuristicSolver(BaseOptimizationSolver):
             hard_constraints_satisfied=all_hard_satisfied,
             soft_penalties_total=total_soft_penalty,
             explainability_log=log,
+        )
+
+    def solve_multi_task(
+        self,
+        tasks: List[Dict[str, Any]],
+        trains: List[Dict[str, Any]],
+        existing_blocks: List[Dict[str, Any]],
+        weights: ObjectiveWeightsConfig,
+        limits: SolverExecutionLimits,
+        horizon_start_time: str = "00:00",
+        horizon_end_time: str = "23:59",
+        avoid_high_priority_trains: bool = False,
+        max_allowed_affected_trains: Optional[int] = None,
+        allow_unscheduled: bool = False,
+        known_section_codes: Optional[set] = None,
+        blocked_section_codes: Optional[set] = None,
+        ai_evaluator: Optional[Any] = None,
+    ) -> MultiTaskSolveOutput:
+        """Greedy baseline/fallback solver compatible with ORToolsCpSatSolver output structure."""
+        t0 = time.perf_counter()
+        all_evals: List[CandidateEvaluationResult] = []
+        selected: List[CandidateEvaluationResult] = []
+        unscheduled: List[str] = []
+        blocked_secs = blocked_section_codes or set()
+        exclude_codes = {str(t["task_code"]) for t in tasks}
+
+        if not tasks or len(tasks) > limits.max_tasks_per_request:
+            return MultiTaskSolveOutput(
+                solver_name="DeterministicHeuristicSolver",
+                solver_version="1.0",
+                solver_status="INVALID_INPUT",
+                execution_time_ms=round((time.perf_counter() - t0) * 1000, 2),
+                num_decision_variables=0,
+                num_constraints=0,
+                objective_value=None,
+                diagnostics=["Invalid number of maintenance tasks."],
+            )
+
+        for task in tasks:
+            tcode = str(task["task_code"])
+            ttitle = str(task.get("title", tcode))
+            tsec = str(task["track_section_id"])
+            tstart = str(task.get("requested_start_time", "01:00"))
+            tdur = int(task.get("duration_minutes", 180))
+            tprio = str(task.get("priority", "High"))
+
+            slots = generate_candidate_slots_for_task(
+                task_code=tcode,
+                track_section_id=tsec,
+                requested_start_time=tstart,
+                duration_minutes=tdur,
+                horizon_start_time=horizon_start_time,
+                horizon_end_time=horizon_end_time,
+                granularity_minutes=limits.granularity_minutes,
+                max_candidates=limits.max_candidates_per_task,
+            )
+            task_evals: List[CandidateEvaluationResult] = []
+            for slot in slots:
+                ev = evaluate_candidate_impact(
+                    slot=slot,
+                    task_title=ttitle,
+                    task_priority=tprio,
+                    trains=trains,
+                    existing_blocks=existing_blocks,
+                    weights=weights,
+                    horizon_start_time=horizon_start_time,
+                    horizon_end_time=horizon_end_time,
+                    avoid_high_priority_trains=avoid_high_priority_trains,
+                    max_allowed_affected_trains=max_allowed_affected_trains,
+                    track_section_is_blocked=(tsec in blocked_secs),
+                    known_section_codes=known_section_codes,
+                    exclude_block_codes=exclude_codes,
+                )
+                if ai_evaluator is not None:
+                    ai_evaluator.apply_soft_adjustment(ev)
+                task_evals.append(ev)
+                all_evals.append(ev)
+
+            # Pick lowest cost feasible candidate that does not conflict with already selected tasks
+            feasible = sorted([e for e in task_evals if e.is_feasible], key=lambda x: x.total_objective_score)
+            chosen = None
+            for cand in feasible:
+                conflict_with_selected = any(
+                    s.slot.track_section_id == cand.slot.track_section_id
+                    and is_interval_overlapping(s.slot.start_time, s.slot.end_time, cand.slot.start_time, cand.slot.end_time)
+                    for s in selected
+                )
+                if not conflict_with_selected:
+                    chosen = cand
+                    break
+
+            if chosen:
+                selected.append(chosen)
+            elif allow_unscheduled:
+                unscheduled.append(tcode)
+            else:
+                return MultiTaskSolveOutput(
+                    solver_name="DeterministicHeuristicSolver",
+                    solver_version="1.0",
+                    solver_status="INFEASIBLE",
+                    execution_time_ms=round((time.perf_counter() - t0) * 1000, 2),
+                    num_decision_variables=len(all_evals),
+                    num_constraints=len(tasks),
+                    objective_value=None,
+                    all_evaluated_candidates=all_evals,
+                    diagnostics=[f"Heuristic fallback could not place mandatory task '{tcode}' without overlap."],
+                )
+
+        elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
+        total_obj = round(sum(s.total_objective_score for s in selected), 4)
+        # Note: greedy heuristic never claims mathematical optimality — returns FEASIBLE
+        return MultiTaskSolveOutput(
+            solver_name="DeterministicHeuristicSolver",
+            solver_version="1.0",
+            solver_status="FEASIBLE",
+            execution_time_ms=elapsed_ms,
+            num_decision_variables=len(all_evals),
+            num_constraints=len(tasks),
+            objective_value=total_obj,
+            selected_candidates=selected,
+            unscheduled_task_codes=unscheduled,
+            all_evaluated_candidates=all_evals,
+            hard_constraints_summary=[
+                HardConstraint(
+                    constraint_id="HC-HEUR",
+                    name="Greedy Non-Overlapping Assignment",
+                    description="All assigned windows satisfy hard constraints without mutual overlap.",
+                    satisfied=True,
+                )
+            ],
+            soft_constraints_summary=[],
+            diagnostics=[f"DeterministicHeuristicSolver completed greedy assignment (FEASIBLE) in {elapsed_ms} ms."],
         )
 
 

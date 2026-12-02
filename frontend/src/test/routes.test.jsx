@@ -59,6 +59,16 @@ describe('Application Shell & Route Loading Verification', () => {
     expect(await screen.findByText(/Candidate Time-Slot Comparison Matrix/i, {}, OPTS)).toBeInTheDocument();
   });
 
+  it('loads /predictive-intelligence route with Predictive Railway Intelligence header', async () => {
+    render(
+      <MemoryRouter initialEntries={['/predictive-intelligence']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+    expect(await screen.findByText('Predictive Railway Intelligence & Operational Forecasting', {}, OPTS)).toBeInTheDocument();
+    expect(await screen.findByText(/Predictive ML Session & Governance RBAC/i, {}, OPTS)).toBeInTheDocument();
+  });
+
   it('loads /maintenance route with Maintenance & Defects', async () => {
     render(
       <MemoryRouter initialEntries={['/maintenance']}>
@@ -77,6 +87,16 @@ describe('Application Shell & Route Loading Verification', () => {
     );
     expect(await screen.findByText('Railway Network Topology & Schematics', {}, OPTS)).toBeInTheDocument();
     expect(await screen.findByText(/Station Node Details/i, {}, OPTS)).toBeInTheDocument();
+  });
+
+  it('loads /datasets route with Railway Data Ingestion & Quality Hub', async () => {
+    render(
+      <MemoryRouter initialEntries={['/datasets']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+    expect(await screen.findByText('Railway Data Ingestion & Quality Hub', {}, OPTS)).toBeInTheDocument();
+    expect(await screen.findByText(/Authorization & Role Session/i, {}, OPTS)).toBeInTheDocument();
   });
 
   it('loads /analytics route with Predictive Analytics & Disruption Heatmaps', async () => {

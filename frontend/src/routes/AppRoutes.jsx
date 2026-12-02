@@ -9,8 +9,10 @@ const Controller = lazy(() => import('../pages/Controller'));
 const Operations = lazy(() => import('../pages/Operations'));
 const Passengers = lazy(() => import('../pages/Passengers'));
 const Optimization = lazy(() => import('../pages/Optimization'));
+const PredictiveIntelligence = lazy(() => import('../pages/PredictiveIntelligence'));
 const Maintenance = lazy(() => import('../pages/Maintenance'));
 const Network = lazy(() => import('../pages/Network'));
+const Datasets = lazy(() => import('../pages/Datasets'));
 const Analytics = lazy(() => import('../pages/Analytics'));
 const Settings = lazy(() => import('../pages/Settings'));
 
@@ -69,6 +71,14 @@ export default function AppRoutes() {
           }
         />
         <Route
+          path="/predictive-intelligence"
+          element={
+            <Suspense fallback={<PageLoader />}>
+              <PredictiveIntelligence />
+            </Suspense>
+          }
+        />
+        <Route
           path="/maintenance"
           element={
             <Suspense fallback={<PageLoader />}>
@@ -81,6 +91,14 @@ export default function AppRoutes() {
           element={
             <Suspense fallback={<PageLoader />}>
               <Network />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/datasets"
+          element={
+            <Suspense fallback={<PageLoader />}>
+              <Datasets />
             </Suspense>
           }
         />

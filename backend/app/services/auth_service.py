@@ -4,9 +4,9 @@ import base64
 import hashlib
 import hmac
 import json
+import os
 import time
-from typing import Optional, Dict, Any
-from datetime import datetime, timezone, timedelta
+from typing import Optional, Dict, Any, Callable
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
@@ -15,7 +15,7 @@ from backend.app.core.security import verify_password, hash_password
 from backend.app.database.session import get_db
 from backend.app.models.user import User
 from backend.app.models.role import Role
-from backend.app.schemas.auth import TokenPayload
+from backend.app.models.audit_log import AuditLog
 
 security_bearer = HTTPBearer(auto_error=False)
 
@@ -75,15 +75,38 @@ def decode_access_token(token: str) -> Optional[Dict[str, Any]]:
         return None
 
 
+def record_audit_log(
+    db: Session,
+    action: str,
+    entity_type: str,
+    entity_id: Optional[str] = None,
+    user_id: Optional[int] = None,
+    details: Optional[Dict[str, Any]] = None,
+    ip_address: Optional[str] = None,
+) -> AuditLog:
+    """Persists an audit trail entry for critical data ingestion and RBAC actions."""
+    log = AuditLog(
+        user_id=user_id,
+        action=action,
+        entity_type=entity_type,
+        entity_id=entity_id,
+        details=details or {},
+        ip_address=ip_address,
+    )
+    db.add(log)
+    db.flush()
+    return log
+
+
 class AuthService:
     @staticmethod
     def seed_default_roles_and_users(db: Session) -> None:
-        """Seeds standard railway operation roles and initial controller account."""
+        """Seeds standard railway operation roles and initial accounts across all 4 RBAC roles."""
         roles = {
-            "CONTROLLER": "Section Controller with schedule authorization rights",
-            "OPERATOR": "Operations dispatcher and track occupancy reviewer",
-            "AUDITOR": "Read-only auditor for safety compliance",
-            "ADMIN": "System administrator",
+            "CONTROLLER": "Section Controller with schedule review and dataset approval rights",
+            "OPERATOR": "Operations dispatcher with dataset upload and track inspection rights",
+            "AUDITOR": "Read-only auditor for safety compliance and ingestion history",
+            "ADMIN": "System administrator with full data source and configuration rights",
         }
 
         role_objs = {}
@@ -95,21 +118,58 @@ class AuthService:
                 db.flush()
             role_objs[rname] = r
 
-        # Ensure default controller user exists
-        controller = db.query(User).filter(User.username == "controller_01").first()
-        if not controller:
-            controller = User(
-                username="controller_01",
-                email="controller.dli@railopt.local",
-                hashed_password=hash_password("railopt123"),
-                full_name="Northern Corridor Section Controller 01",
-                role_id=role_objs["CONTROLLER"].id,
-                is_active=True,
-                is_superuser=False,
-            )
-            db.add(controller)
+        default_demo_pwd = os.getenv("RAILOPT_DEMO_PASSWORD", "railopt123")
+        seed_users = [
+            {
+                "username": "controller_01",
+                "email": "controller.dli@railopt.local",
+                "full_name": "Northern Corridor Section Controller 01",
+                "role": "CONTROLLER",
+                "is_superuser": False,
+            },
+            {
+                "username": "admin_01",
+                "email": "admin@railopt.local",
+                "full_name": "RailOpt Platform Administrator",
+                "role": "ADMIN",
+                "is_superuser": True,
+            },
+            {
+                "username": "operator_01",
+                "email": "operator.dli@railopt.local",
+                "full_name": "Corridor Operations Dispatcher 01",
+                "role": "OPERATOR",
+                "is_superuser": False,
+            },
+            {
+                "username": "auditor_01",
+                "email": "auditor@railopt.local",
+                "full_name": "Railway Safety Compliance Auditor",
+                "role": "AUDITOR",
+                "is_superuser": False,
+            },
+        ]
 
-        db.commit()
+        created_any = False
+        for udata in seed_users:
+            existing = db.query(User).filter(User.username == udata["username"]).first()
+            if not existing:
+                u = User(
+                    username=udata["username"],
+                    email=udata["email"],
+                    hashed_password=hash_password(default_demo_pwd),
+                    full_name=udata["full_name"],
+                    role_id=role_objs[udata["role"]].id,
+                    is_active=True,
+                    is_superuser=udata["is_superuser"],
+                )
+                db.add(u)
+                created_any = True
+
+        if created_any:
+            db.commit()
+        else:
+            db.commit()
 
     @staticmethod
     def authenticate_user(username: str, password: str, db: Session) -> Optional[User]:
@@ -125,26 +185,9 @@ class AuthService:
 auth_service = AuthService()
 
 
-def get_current_user(
-    auth_creds: Optional[HTTPAuthorizationCredentials] = Depends(security_bearer),
-    db: Session = Depends(get_db),
-) -> User:
-    """FastAPI dependency to authenticate requests.
-    Supports Bearer tokens and gracefully allows simulated dev credentials.
-    """
-    AuthService.seed_default_roles_and_users(db)
-
+def _resolve_token_user(auth_creds: Optional[HTTPAuthorizationCredentials], db: Session) -> Optional[User]:
     if not auth_creds or not auth_creds.credentials:
-        # Development fallback: return standard controller user
-        controller = db.query(User).filter(User.username == "controller_01").first()
-        if controller:
-            return controller
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Missing Authorization Bearer token",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
+        return None
     payload = decode_access_token(auth_creds.credentials)
     if not payload or "sub" not in payload:
         raise HTTPException(
@@ -152,12 +195,62 @@ def get_current_user(
             detail="Invalid or expired access token",
             headers={"WWW-Authenticate": "Bearer"},
         )
-
     user = db.query(User).filter(User.username == payload["sub"]).first()
     if not user or not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User account inactive or not found",
         )
-
     return user
+
+
+def get_current_user(
+    auth_creds: Optional[HTTPAuthorizationCredentials] = Depends(security_bearer),
+    db: Session = Depends(get_db),
+) -> User:
+    """FastAPI dependency to authenticate requests (with dev fallback for Phase 3 compatibility)."""
+    AuthService.seed_default_roles_and_users(db)
+    user = _resolve_token_user(auth_creds, db)
+    if user:
+        return user
+
+    controller = db.query(User).filter(User.username == "controller_01").first()
+    if controller:
+        return controller
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Missing Authorization Bearer token",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
+def get_strict_current_user(
+    auth_creds: Optional[HTTPAuthorizationCredentials] = Depends(security_bearer),
+    db: Session = Depends(get_db),
+) -> User:
+    """Strict FastAPI dependency requiring a valid Bearer JWT token (no dev fallback)."""
+    AuthService.seed_default_roles_and_users(db)
+    user = _resolve_token_user(auth_creds, db)
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required: provide a valid Bearer token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return user
+
+
+def require_roles(*allowed_roles: str) -> Callable[..., User]:
+    """Explicit RBAC dependency enforcing role membership on protected endpoints."""
+    allowed_set = {r.upper() for r in allowed_roles}
+
+    def _role_checker(current_user: User = Depends(get_strict_current_user)) -> User:
+        role_name = current_user.role.name.upper() if current_user.role else ""
+        if role_name not in allowed_set:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Insufficient permissions: role '{role_name or 'NONE'}' is not authorized. Required: {sorted(allowed_set)}",
+            )
+        return current_user
+
+    return _role_checker

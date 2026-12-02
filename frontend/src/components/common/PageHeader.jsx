@@ -13,8 +13,8 @@ export default function PageHeader({
     <div
       className={`flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-railway-border/60 ${className}`}
     >
-      <div className="space-y-1">
-        <div className="flex items-center gap-3">
+      <div className="space-y-1 min-w-0">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <h1 className="text-xl md:text-2xl font-bold tracking-tight text-white flex items-center gap-2">
             {title}
           </h1>

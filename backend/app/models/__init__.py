@@ -14,6 +14,15 @@ from backend.app.models.maintenance_category import MaintenanceCategory
 from backend.app.models.maintenance_block import MaintenanceBlock
 from backend.app.models.scheduling_evaluation import SchedulingEvaluation
 from backend.app.models.candidate_window import CandidateWindow
+from backend.app.models.dataset import Dataset
+from backend.app.models.dataset_validation_issue import DatasetValidationIssue
+from backend.app.models.dataset_import_history import DatasetImportHistory
+from backend.app.models.optimization_configuration import OptimizationConfiguration
+from backend.app.models.optimization_run import OptimizationRun
+from backend.app.models.optimization_candidate import OptimizationCandidate
+from backend.app.models.ml_model import MLModel
+from backend.app.models.ml_prediction import MLPrediction
+from backend.app.models.ml_monitoring_record import MLMonitoringRecord
 
 __all__ = [
     "Base",
@@ -30,4 +39,13 @@ __all__ = [
     "MaintenanceBlock",
     "SchedulingEvaluation",
     "CandidateWindow",
+    "Dataset",
+    "DatasetValidationIssue",
+    "DatasetImportHistory",
+    "OptimizationConfiguration",
+    "OptimizationRun",
+    "OptimizationCandidate",
+    "MLModel",
+    "MLPrediction",
+    "MLMonitoringRecord",
 ]

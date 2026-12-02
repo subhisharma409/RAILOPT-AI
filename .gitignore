@@ -68,3 +68,10 @@ desktop.ini
 logs/
 pgdata/
 docker-data/
+
+
+# Uploaded Datasets Storage
+backend/storage/
+
+# Saved ML Model Artifacts (generated internally only)
+backend/storage/models/

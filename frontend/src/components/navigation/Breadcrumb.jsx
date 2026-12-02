@@ -8,8 +8,10 @@ const ROUTE_LABELS = {
   '/operations': 'Operations & Tracks',
   '/passengers': 'Passenger Information',
   '/optimization': 'AI Optimization',
+  '/predictive-intelligence': 'Predictive ML Intelligence',
   '/maintenance': 'Maintenance Management',
   '/network': 'Railway Network',
+  '/datasets': 'Data Ingestion & Quality',
   '/analytics': 'Analytics & Heatmaps',
   '/settings': 'System Settings',
 };

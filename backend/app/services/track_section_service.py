@@ -1,7 +1,9 @@
 """Track section and corridor topology service."""
 
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Set
 from sqlalchemy.orm import Session
+from backend.app.models.station import Station
+from backend.app.models.track_section import TrackSection
 from backend.app.schemas.track_section import TrackSectionResponse, StationResponse
 
 STATIC_TRACK_SECTIONS: List[Dict[str, Any]] = [
@@ -94,19 +96,75 @@ STATIC_STATIONS: List[Dict[str, Any]] = [
 
 class TrackSectionService:
     @staticmethod
+    def get_known_station_codes(db: Optional[Session] = None) -> Set[str]:
+        codes = {s["code"] for s in STATIC_STATIONS}
+        if db is not None:
+            for row in db.query(Station.code).all():
+                if row[0]:
+                    codes.add(row[0].upper())
+        return codes
+
+    @staticmethod
+    def get_known_section_codes(db: Optional[Session] = None) -> Set[str]:
+        codes = {s["id"] for s in STATIC_TRACK_SECTIONS}
+        if db is not None:
+            for row in db.query(TrackSection.section_code).all():
+                if row[0]:
+                    codes.add(row[0].upper())
+        return codes
+
+    @staticmethod
     def list_track_sections(db: Optional[Session] = None) -> List[TrackSectionResponse]:
-        return [TrackSectionResponse(**sec) for sec in STATIC_TRACK_SECTIONS]
+        items = [TrackSectionResponse(**sec) for sec in STATIC_TRACK_SECTIONS]
+        existing_ids = {s.id for s in items}
+        if db is not None:
+            db_secs = db.query(TrackSection).all()
+            for sec in db_secs:
+                if sec.section_code not in existing_ids:
+                    orig_code = sec.start_station.code if sec.start_station else "UNK"
+                    dest_code = sec.end_station.code if sec.end_station else "UNK"
+                    items.append(
+                        TrackSectionResponse(
+                            id=sec.section_code,
+                            name=sec.name,
+                            code=sec.section_code,
+                            origin=orig_code,
+                            destination=dest_code,
+                            direction="DN" if sec.section_code.endswith("DN") else ("BOTH" if sec.line_type == "LOOP" else "UP"),
+                            length_km=sec.length_km,
+                            speed_limit_kmph=sec.max_permissible_speed_kmh,
+                            has_ohe=sec.electrification_type != "DIESEL",
+                            electrification_status=sec.electrification_type,
+                            loop_lines_available=[],
+                            max_axle_load_tonnes=22.82,
+                            is_blocked=sec.is_blocked,
+                        )
+                    )
+        return items
 
     @staticmethod
     def get_track_section_by_id(section_id: str, db: Optional[Session] = None) -> Optional[TrackSectionResponse]:
-        for sec in STATIC_TRACK_SECTIONS:
-            if sec["id"] == section_id:
-                return TrackSectionResponse(**sec)
+        for sec in TrackSectionService.list_track_sections(db):
+            if sec.id == section_id:
+                return sec
         return None
 
     @staticmethod
     def list_stations(db: Optional[Session] = None) -> List[StationResponse]:
-        return [StationResponse(**st) for st in STATIC_STATIONS]
+        items = [StationResponse(**st) for st in STATIC_STATIONS]
+        existing = {s.code for s in items}
+        if db is not None:
+            for st in db.query(Station).all():
+                if st.code not in existing:
+                    items.append(
+                        StationResponse(
+                            code=st.code,
+                            name=st.name,
+                            junction=st.number_of_platforms >= 4,
+                            division=st.division or "Northern Division",
+                        )
+                    )
+        return items
 
 
 track_section_service = TrackSectionService()
