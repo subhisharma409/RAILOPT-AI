@@ -1,0 +1,15 @@
+train_number,train_name,category,origin,destination,priority,departure_time,arrival_time,track_section,direction
+12001,Shatabdi Express,Express,NDLS,CNB,High,06:00,10:30,SEC-NDLS-GZB-UP,UP
+12002,Bhopal Shatabdi,Express,CNB,NDLS,High,14:40,19:15,SEC-GZB-CNB-DN,DN
+12423,Rajdhani Express,Express,NDLS,GZB,High,16:55,20:45,SEC-NDLS-GZB-UP,UP
+12424,Dibrugarh Rajdhani,Express,GZB,NDLS,High,08:30,12:20,SEC-NDLS-GZB-DN,DN
+22436,Vande Bharat Exp,Express,NDLS,CNB,High,06:00,14:00,SEC-NDLS-GZB-UP,UP
+14217,Unchahar Express,Passenger,CNB,NDLS,Medium,05:30,14:15,SEC-GZB-CNB-DN,DN
+14218,Unchahar Exp Return,Passenger,NDLS,CNB,Medium,21:10,05:40,SEC-NDLS-GZB-UP,UP
+64581,Ghaziabad Shuttle,Passenger,NDLS,GZB,Low,09:15,10:25,SEC-NDLS-GZB-UP,UP
+64582,Delhi Shuttle,Passenger,GZB,NDLS,Low,17:20,18:30,SEC-NDLS-GZB-DN,DN
+FR-801,Automobile Carrier,Freight,GZB,CNB,Low,01:30,05:30,SEC-GZB-CNB-UP,UP
+FR-802,Container Freight,Freight,CNB,GZB,Low,02:15,06:45,SEC-GZB-CNB-DN,DN
+FR-803,Thermal Coal Rake,Freight,NDLS,CNB,Medium,23:15,04:30,SEC-NDLS-GZB-UP,UP
+SP-901,Inspection Special,Special,NDLS,GZB,High,11:00,12:45,SEC-NDLS-GZB-UP,UP
+SP-902,Tower Wagon Saloon,Special,GZB,CNB,Medium,13:15,15:30,SEC-GZB-CNB-DN,DN

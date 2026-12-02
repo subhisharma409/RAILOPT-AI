@@ -1,0 +1,88 @@
+services:
+  # ============================================================================
+  # 1. PostgreSQL Relational Database Service
+  # ============================================================================
+  db:
+    image: postgres:16-alpine
+    container_name: railopt_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-railopt_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-railopt_password}
+      POSTGRES_DB: ${POSTGRES_DB:-railopt_db}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-railopt_user} -d ${POSTGRES_DB:-railopt_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - railopt-net
+
+  # ============================================================================
+  # 2. RailOpt AI FastAPI Backend Service
+  # ============================================================================
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: railopt_backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ENVIRONMENT: development
+      DEBUG: "true"
+      PROJECT_NAME: "RailOpt AI"
+      API_V1_PREFIX: /api/v1
+      HOST: 0.0.0.0
+      PORT: 8000
+      POSTGRES_SERVER: db
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-railopt_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-railopt_password}
+      POSTGRES_DB: ${POSTGRES_DB:-railopt_db}
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-railopt_user}:${POSTGRES_PASSWORD:-railopt_password}@db:5432/${POSTGRES_DB:-railopt_db}
+      ALLOWED_ORIGINS: '["http://localhost:5173","http://127.0.0.1:5173"]'
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - railopt-net
+
+  # ============================================================================
+  # 3. RailOpt AI React Frontend Service
+  # ============================================================================
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    container_name: railopt_frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_started
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_BASE_URL: http://backend:8000/api/v1
+    networks:
+      - railopt-net
+
+networks:
+  railopt-net:
+    driver: bridge
+
+volumes:
+  postgres_data:
+    driver: local
